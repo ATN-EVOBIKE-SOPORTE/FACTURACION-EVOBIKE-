@@ -36,7 +36,7 @@
       <div><label class="lb">Factura de anticipo (opcional, PDF)</label><input type="file" accept=".pdf" class="in" onchange="onFile('fant',this)"><p id="s_fant" class="text-xs text-slate-500 mt-1"></p></div>
     </div>
     <div class="mt-4"><label class="lb">Endpoint de Google Apps Script (Web App URL) para validar duplicados</label>
-      <div class="flex gap-2"><input id="gas" class="in" placeholder="https://script.google.com/macros/s/.../exec"><button class="btn bg-slate-700 text-white" onclick="validar()">Validar</button></div>
+      <div class="flex gap-2"><input id="gas" class="in" value="https://script.google.com/macros/s/AKfycbwtyidn5H4SEeKbdU-nm7ShNug0A4tFLKzAc41F9HfAPO7SjeuLBNOlbL9JeQUbTBOptQ/exec" placeholder="https://script.google.com/macros/s/.../exec"><button class="btn bg-slate-700 text-white" onclick="validar()">Validar</button></div>
       <p id="s_gas" class="text-xs mt-1"></p></div>
   </section>
 
@@ -480,7 +480,8 @@ const tt=()=>{const ped=V.reduce((s,v)=>s+v.cant*v.precio,0),pag=P.reduce((s,p)=
 /* ---------- Google Apps Script ---------- */
 async function validar(){
   const u=$('gas').value.trim();if(!u){say('s_gas','Ingresa la URL del Web App.',1);return true}
-  const q=`nota=${encodeURIComponent($('nota').value)}&series=${encodeURIComponent(V.map(v=>v.serie).join(','))}`;
+  const pg=P.filter(p=>p.monto).map(p=>[p.fecha,p.monto.toFixed(2),p.banco].join('|')).join(';');
+  const q=`nota=${encodeURIComponent($('nota').value)}&series=${encodeURIComponent(V.map(v=>v.serie).join(','))}&pagos=${encodeURIComponent(pg)}`;
   try{
     const r=await fetch(u+(u.includes('?')?'&':'?')+q,{mode:'cors'});const j=await r.json();
     const dup=j.duplicado||j.duplicate||(j.duplicados&&j.duplicados.length);
@@ -557,7 +558,7 @@ async function descargar(){
     save(new Blob([xl],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),xname);
     const u=$('gas').value.trim();
     if(u){
-      try{await fetch(u,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({nota,rfc,series:V.map(v=>v.serie),fecha:new Date().toLocaleDateString('sv-SE')})});msg(`${zn.name} y Excel descargados. Registro enviado al sistema.`)}
+      try{await fetch(u,{method:'POST',mode:'cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({nota,rfc,razon:$('f_razon').value,series:V.map(v=>v.serie),pagos:P,total_pedido:V.reduce((s,v)=>s+v.cant*v.precio,0),total_pagado:P.reduce((s,p)=>s+p.monto,0),fecha:new Date().toLocaleDateString('sv-SE')})});msg(`${zn.name} y Excel descargados. Registro enviado al sistema.`)}
       catch(e){msg('Descargado, pero falló el registro en Apps Script: '+e.message,1)}
     }else msg(`${zn.name} y Excel descargados.`);
   }catch(e){msg('Error: '+e.message,1)}
